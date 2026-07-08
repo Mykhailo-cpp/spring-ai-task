@@ -122,6 +122,30 @@
         }
         #send:disabled { opacity: 0.5; cursor: default; }
         #error { color: #f87171; padding: 0 20px 10px; min-height: 18px; font-size: 13px; }
+        .composer-actions { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+        #refine-label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+            color: var(--muted);
+            cursor: pointer;
+            user-select: none;
+        }
+        #refine-label input { cursor: pointer; }
+        .pipeline {
+            align-self: stretch;
+            background: var(--panel);
+            border: 1px solid var(--panel-2);
+            border-radius: 12px;
+            padding: 14px 16px;
+            margin-top: 4px;
+        }
+        .pipeline-heading { font-size: 13px; font-weight: 600; color: var(--accent); margin-bottom: 10px; }
+        .pipeline-stage { margin-bottom: 12px; }
+        .pipeline-stage:last-child { margin-bottom: 0; }
+        .pipeline-label { font-size: 11px; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+        .pipeline-body { font-size: 14px; line-height: 1.5; white-space: pre-wrap; }
     </style>
 </head>
 <body>
@@ -136,7 +160,12 @@
     <div id="error"></div>
     <form id="composer">
         <textarea id="input" rows="2" placeholder="Type a chatMessage and press Enter..." disabled></textarea>
-        <button id="send" type="submit" disabled>Send</button>
+        <div class="composer-actions">
+            <label id="refine-label" title="Run the draft → review → revise multi-agent pipeline">
+                <input type="checkbox" id="refine-toggle"/> Refine
+            </label>
+            <button id="send" type="submit" disabled>Send</button>
+        </div>
     </form>
 </main>
 <script src="/app.js?v=chatMessages"></script>

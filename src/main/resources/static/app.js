@@ -13,6 +13,17 @@ const api = {
             throw new Error(problem.detail || 'Request failed');
         }
         return r.json();
+    }),
+    refine: (id, content) => fetch(`/api/chats/${id}/refine`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content })
+    }).then(async r => {
+        if (!r.ok) {
+            const problem = await r.json().catch(() => ({}));
+            throw new Error(problem.detail || 'Request failed');
+        }
+        return r.json();
     })
 };
 
@@ -24,7 +35,8 @@ const els = {
     send: document.getElementById('send'),
     form: document.getElementById('composer'),
     error: document.getElementById('error'),
-    newChat: document.getElementById('new-chat')
+    newChat: document.getElementById('new-chat'),
+    refineToggle: document.getElementById('refine-toggle')
 };
 
 let activeChatId = null;
@@ -121,10 +133,17 @@ async function deleteChat(id) {
 async function submitMessage(content) {
     setError('');
     setComposerEnabled(false);
-    appendPending(content);
+    const useRefine = els.refineToggle.checked;
+    appendPending(content, useRefine);
     try {
-        const chat = await api.send(activeChatId, content);
-        renderMessages(chat);
+        if (useRefine) {
+            const result = await api.refine(activeChatId, content);
+            renderMessages(result.chat);
+            renderPipeline(result);
+        } else {
+            const chat = await api.send(activeChatId, content);
+            renderMessages(chat);
+        }
         await refreshChatList();
     } catch (err) {
         setError(err.message);
@@ -136,10 +155,47 @@ async function submitMessage(content) {
     }
 }
 
-function appendPending(content) {
+/**
+ * Renders the three pipeline stages (draft, critique, final) as a collapsible
+ * panel below the saved conversation, so the multi-agent workflow is visible.
+ * The final answer is already shown as the saved ASSISTANT message; this panel
+ * exposes the intermediate draft and critique that were NOT persisted.
+ */
+function renderPipeline(result) {
+    const panel = document.createElement('div');
+    panel.className = 'pipeline';
+
+    const heading = document.createElement('div');
+    heading.className = 'pipeline-heading';
+    heading.textContent = 'Multi-agent pipeline (draft → review → revise)';
+    panel.appendChild(heading);
+
+    panel.appendChild(renderStage('1 · Draft agent', result.draft));
+    panel.appendChild(renderStage('2 · Review agent (critique)', result.critique));
+    panel.appendChild(renderStage('3 · Revise agent (final, saved to chat)', result.finalAnswer));
+
+    els.messages.appendChild(panel);
+    els.messages.scrollTop = els.messages.scrollHeight;
+}
+
+function renderStage(label, text) {
+    const stage = document.createElement('div');
+    stage.className = 'pipeline-stage';
+    const l = document.createElement('div');
+    l.className = 'pipeline-label';
+    l.textContent = label;
+    const body = document.createElement('div');
+    body.className = 'pipeline-body';
+    body.textContent = text;
+    stage.append(l, body);
+    return stage;
+}
+
+function appendPending(content, useRefine) {
     els.messages.querySelector('.empty')?.remove();
     els.messages.appendChild(renderMessage({ role: 'USER', content }));
-    const thinking = renderMessage({ role: 'ASSISTANT', content: '…' });
+    const placeholder = useRefine ? '⏳ running 3 agents (draft → review → revise)…' : '…';
+    const thinking = renderMessage({ role: 'ASSISTANT', content: placeholder });
     thinking.classList.add('pending');
     els.messages.appendChild(thinking);
     els.messages.scrollTop = els.messages.scrollHeight;

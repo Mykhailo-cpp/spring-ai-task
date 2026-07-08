@@ -1,9 +1,6 @@
 package com.accenture.springai_bootcamp_demo.controller;
 
-import com.accenture.springai_bootcamp_demo.dto.ChatDto;
-import com.accenture.springai_bootcamp_demo.dto.ChatSummaryDto;
-import com.accenture.springai_bootcamp_demo.dto.CreateChatRequest;
-import com.accenture.springai_bootcamp_demo.dto.SendMessageRequest;
+import com.accenture.springai_bootcamp_demo.dto.*;
 import com.accenture.springai_bootcamp_demo.service.ChatService;
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -56,5 +53,11 @@ public class ChatController {
     public ChatDto sendMessage(@PathVariable String chatId,
                                @Valid @RequestBody SendMessageRequest request) {
         return chatService.sendMessage(chatId, request);
+    }
+
+    @PostMapping("/{chatId}/refine")
+    public RefineResponse refine(@PathVariable String chatId,
+                                 @Valid @RequestBody SendMessageRequest request) {
+        return chatService.refineMessage(chatId, request);
     }
 }

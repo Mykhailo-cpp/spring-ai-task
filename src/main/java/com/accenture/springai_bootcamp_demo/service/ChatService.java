@@ -1,10 +1,8 @@
 package com.accenture.springai_bootcamp_demo.service;
 
-import com.accenture.springai_bootcamp_demo.client.OpenRouterClient;
-import com.accenture.springai_bootcamp_demo.dto.ChatDto;
-import com.accenture.springai_bootcamp_demo.dto.ChatSummaryDto;
-import com.accenture.springai_bootcamp_demo.dto.CreateChatRequest;
-import com.accenture.springai_bootcamp_demo.dto.SendMessageRequest;
+import com.accenture.springai_bootcamp_demo.client.OllamaChatClient;
+import com.accenture.springai_bootcamp_demo.client.RefinementAgents;
+import com.accenture.springai_bootcamp_demo.dto.*;
 import com.accenture.springai_bootcamp_demo.entity.Chat;
 import com.accenture.springai_bootcamp_demo.entity.ChatMessage;
 import com.accenture.springai_bootcamp_demo.entity.Role;
@@ -27,8 +25,9 @@ import org.springframework.transaction.annotation.Transactional;
 @AllArgsConstructor
 public class ChatService {
     private final ChatRepository chatRepository;
-    private final OpenRouterClient openRouterClient;
+    private final OllamaChatClient ollamaChatClient;
     private final ChatMapper chatMapper;
+    private final RefinementAgents refinementAgents;
 
     @Transactional
     public ChatDto createChat(CreateChatRequest request) {
@@ -66,11 +65,29 @@ public class ChatService {
         Chat chat = loadChat(chatId);
 
         recordUserMessage(chat, request.content());
-        String reply = openRouterClient.complete(chat.getChatMessages());
+        String reply = ollamaChatClient.complete(chat.getChatMessages());
         recordAssistantMessage(chat, reply);
 
         chatRepository.save(chat);
         return chatMapper.toDto(chat);
+    }
+
+    @Transactional
+    public RefineResponse refineMessage(String chatId, SendMessageRequest request) {
+        Chat chat = loadChat(chatId);
+        String question = request.content();
+
+        String draft = refinementAgents.draft(chat.getChatMessages(), question);
+
+        String critique = refinementAgents.review(question, draft);
+
+        String finalAnswer = refinementAgents.revise(question, draft, critique);
+
+        recordUserMessage(chat, question);
+        recordAssistantMessage(chat, finalAnswer);
+        chatRepository.save(chat);
+
+        return new RefineResponse(draft, critique, finalAnswer, chatMapper.toDto(chat));
     }
 
     private void recordUserMessage(Chat chat, String content) {
